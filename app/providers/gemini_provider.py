@@ -14,6 +14,8 @@ from app.exceptions.exception import (
     LLMProviderUnavailableError,
     LLMConnectionError,
 )
+from app.services.streaming import StreamEvent
+from collections.abc import AsyncIterator
 
 
 class GeminiProvider(LLMProvider):
@@ -167,6 +169,63 @@ class GeminiProvider(LLMProvider):
             )
 
         return exc
+
+    async def stream(
+        self,
+        messages: list[Message],
+        model: str | None = None,
+    ) -> AsyncIterator[StreamEvent]:
+
+        selected_model = model or self.default_model
+
+        system_parts = []
+        contents = []
+
+        for message in messages:
+
+            if message.role == "system":
+                system_parts.append(message.content)
+                continue
+
+            role = "model" if message.role == "assistant" else "user"
+
+            contents.append(
+                types.Content(
+                    role=role,
+                    parts=[types.Part(text=message.content)],
+                )
+            )
+
+        config = types.GenerateContentConfig(
+            system_instruction=("\n\n".join(system_parts) or None)
+        )
+
+        try:
+
+            stream = await self.client.aio.models.generate_content_stream(
+                model=selected_model,
+                contents=contents,
+                config=config,
+            )
+
+            async for chunk in stream:
+
+                if chunk.text:
+                    yield StreamEvent(
+                        type="text_delta",
+                        text=chunk.text,
+                    )
+
+            yield StreamEvent(type="done")
+
+        except Exception as exc:
+
+            translated = self._translate_error(exc)
+
+            if translated is exc:
+                raise
+
+            raise translated from exc
 
 
 # google.genai.errors.ClientError: 400 INVALID_ARGUMENT. {'error': {'code': 400, 'message': "Role 'system' is not supported. Please use a valid role: MODEL, USER.", 'status': 'INVALID_ARGUMENT'}}

@@ -6,7 +6,7 @@ from app.exceptions.exception import (
 from app.providers.base import LLMProvider
 from app.config.schemas import Message
 
-
+# Inherits the shared provider interface, so tests can use it like a real provider
 class FlakyProvider(LLMProvider):
 
     def __init__(

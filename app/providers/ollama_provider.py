@@ -13,6 +13,8 @@ from app.exceptions.exception import (
     LLMProviderUnavailableError,
     LLMConnectionError,
 )
+from app.services.streaming import StreamEvent
+from collections.abc import AsyncIterator
 
 
 class OllamaProvider(LLMProvider):
@@ -153,3 +155,48 @@ class OllamaProvider(LLMProvider):
             )
 
         return exc
+
+    async def stream(
+        self,
+        messages: list[Message],
+        model: str | None = None,
+    ) -> AsyncIterator[StreamEvent]:
+
+        selected_model = model or self.default_model
+
+        ollama_messages = [
+            {
+                "role": message.role,
+                "content": message.content,
+            }
+            for message in messages
+        ]
+
+        try:
+
+            stream = await self.client.chat(
+                model=selected_model,
+                messages=ollama_messages,
+                stream=True,
+            )
+
+            async for chunk in stream:
+
+                text = chunk.message.content or ""
+
+                if text:
+                    yield StreamEvent(
+                        type="text_delta",
+                        text=text,
+                    )
+
+            yield StreamEvent(type="done")
+
+        except Exception as exc:
+
+            translated = self._translate_error(exc)
+
+            if translated is exc:
+                raise
+
+            raise translated from exc

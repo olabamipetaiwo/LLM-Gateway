@@ -13,6 +13,8 @@ from app.exceptions.exception import (
     LLMProviderUnavailableError,
     LLMConnectionError,
 )
+from app.services.streaming import StreamEvent
+from collections.abc import AsyncIterator
 
 
 class OpenAIProvider(LLMProvider):
@@ -145,3 +147,46 @@ class OpenAIProvider(LLMProvider):
             )
 
         return exc
+
+
+async def stream(
+    self,
+    messages: list[Message],
+    model: str | None = None,
+) -> AsyncIterator[StreamEvent]:
+
+    selected_model = model or self.default_model
+
+    input_messages = [
+        {
+            "role": message.role,
+            "content": message.content,
+        }
+        for message in messages
+    ]
+
+    try:
+        stream = await self.client.responses.create(
+            model=selected_model,
+            input=input_messages,
+            stream=True,
+        )
+
+        async for event in stream:
+
+            if event.type == "response.output_text.delta":
+                yield StreamEvent(
+                    type="text_delta",
+                    text=event.delta,
+                )
+
+            elif event.type == "response.completed":
+                yield StreamEvent(type="done")
+
+    except Exception as exc:
+        translated = self._translate_error(exc)
+
+        if translated is exc:
+            raise
+
+        raise translated from exc

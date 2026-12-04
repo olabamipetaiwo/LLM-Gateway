@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     llm_max_attempts: int = 3
     llm_retry_initial_delay: float = 0.5
     llm_retry_max_delay: float = 8.0
+    llm_stream_idle_timeout_seconds: float = 60.0
 
 
 # @lru_cache makes later calls return the same object, avoiding repeated loading.

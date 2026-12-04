@@ -16,6 +16,7 @@ from app.exceptions.exception import (
     # LLMProviderUnavailableError,
     # LLMResponseError,
 )
+from app.services.streaming import StreamEvent
 
 T = TypeVar("T", bound=BaseModel)
 # This defines a type placeholder named T that must be BaseModel or one of its subclasses.
@@ -97,13 +98,11 @@ class LLMProvider(ABC):
 
     async def _execute(
         self,
-        operation: Callable[[],Awaitable[T]],
+        operation: Callable[[], Awaitable[T]],
     ) -> T:
 
         try:
-            async with asyncio.timeout(
-                self.timeout_seconds
-            ):
+            async with asyncio.timeout(self.timeout_seconds):
                 return await operation()
 
         except LLMError:
@@ -117,9 +116,7 @@ class LLMProvider(ABC):
 
         except Exception as exc:
 
-            translated = (
-                self._translate_error(exc)
-            )
+            translated = self._translate_error(exc)
 
             # checks whether these are the exact same object.
             if translated is exc:
@@ -127,6 +124,78 @@ class LLMProvider(ABC):
 
             # If the translator created a custom error, this raises that error while preserving the original exception as its cause for debugging.
             raise translated from exc
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 # Every provider must supply these three members:

@@ -13,6 +13,8 @@ from app.exceptions.exception import (
     LLMProviderUnavailableError,
     LLMConnectionError,
 )
+from app.services.streaming import StreamEvent
+from collections.abc import AsyncIterator
 
 
 class AnthropicProvider(LLMProvider):
@@ -194,3 +196,54 @@ class AnthropicProvider(LLMProvider):
             )
 
         return exc
+
+    async def stream(
+        self,
+        messages: list[Message],
+        model: str | None = None,
+    ) -> AsyncIterator[StreamEvent]:
+
+        selected_model = model or self.default_model
+
+        system_parts = []
+        conversation_messages = []
+
+        for message in messages:
+
+            if message.role == "system":
+                system_parts.append(message.content)
+
+            else:
+                conversation_messages.append(
+                    {
+                        "role": message.role,
+                        "content": message.content,
+                    }
+                )
+
+        try:
+
+            async with self.client.messages.stream(
+                model=selected_model,
+                max_tokens=1024,
+                system=("\n\n".join(system_parts) or None),
+                messages=conversation_messages,
+            ) as stream:
+
+                async for text in stream.text_stream:
+
+                    yield StreamEvent(
+                        type="text_delta",
+                        text=text,
+                    )
+
+            yield StreamEvent(type="done")
+
+        except Exception as exc:
+
+            translated = self._translate_error(exc)
+
+            if translated is exc:
+                raise
+
+            raise translated from exc

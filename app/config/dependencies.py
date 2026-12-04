@@ -56,9 +56,8 @@ def get_llm_service() -> LLMService:
         )
 
     return LLMService(
-        registry=registry, 
-        default_provider=settings.default_provider, 
-        retry_policy=retry_policy
+        registry=registry,
+        default_provider=settings.default_provider,
+        retry_policy=retry_policy,
+        stream_idle_timeout_seconds=settings.llm_stream_idle_timeout_seconds,
     )
-
-

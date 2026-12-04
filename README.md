@@ -115,3 +115,9 @@ API docs available at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
 ```bash
 pytest
 ```
+
+run pytest from the project root (with your venv activated):
+
+pytest -v
+
+The -v flag gives verbose output so you can see each test by name.

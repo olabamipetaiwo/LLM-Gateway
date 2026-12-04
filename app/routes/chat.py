@@ -1,7 +1,6 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
-
 from app.config.dependencies import get_llm_service
 from app.config.schemas import ChatRequest, ChatResponse
 from app.services.llm_service import LLMService
@@ -11,6 +10,9 @@ from app.config.schemas import (
     TicketClassification,
     Message,
 )
+
+from fastapi.responses import StreamingResponse
+from app.services.sse import encode_sse
 
 router = APIRouter(tags=["chat"])
 
@@ -60,4 +62,29 @@ async def classify_ticket(
         **result.model_dump(),
         provider=provider,
         model=model,
+    )
+
+
+@router.post("/chat/stream")
+async def stream_chat(
+    request: ChatRequest,
+    llm_service: Annotated[LLMService, Depends(get_llm_service)],
+):
+
+    async def event_generator():
+
+        async for event in llm_service.stream(
+            messages=request.messages,
+            provider_name=request.provider,
+            model=request.model,
+        ):
+            yield encode_sse(event)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
     )
